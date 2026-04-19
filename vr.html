@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <title>VR Global Season Explorer</title>
+  <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/IdeaSpaceVR/aframe-particle-system-component@1.1.3/dist/aframe-particle-system-component.min.js"></script>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; }
+    
+
+    #ui-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #header {
+      
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      background: rgba(2, 8, 30, 0.85);
+      border-bottom: 1px solid rgba(0,229,255,0.3);
+      padding: 10px 20px;
+      pointer-events: all;
+    }
+
+    #header h1 { font-size: 1rem; color: #00e5ff; letter-spacing: 2px; margin: 0; }
+    #header p  { font-size: 0.7rem; color: rgba(255,255,255,0.4); margin: 2px 0 0; }
+
+    #controls {
+      position: absolute;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      pointer-events: all;
+    }
+
+    .ctrl-btn {
+      background: rgba(2, 8, 30, 0.85);
+      border: 1px solid rgba(0,229,255,0.4);
+      color: #00e5ff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover  { background: rgba(0,229,255,0.2); }
+    .ctrl-btn.active { background: rgba(0,229,255,0.25); box-shadow: 0 0 10px rgba(0,229,255,0.3); }
+
+    .slider-wrap {
+      background: rgba(2, 8, 30, 0.85);
+      border: 1px solid rgba(0,229,255,0.4);
+      border-radius: 20px;
+      padding: 7px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-wrap label { font-size: 0.72rem; color: rgba(255,255,255,0.6); white-space: nowrap; }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 130px; height: 4px;
+      background: rgba(0,229,255,0.2);
+      border-radius: 2px; outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #00e5ff;
+      cursor: pointer;
+    }
+
+    #month-label { font-size: 0.72rem; color: #00e5ff; min-width: 70px; font-weight: bold; }
+
+    #info-panel {
+      position: absolute;
+      top: 70px; right: 16px;
+      width: 240px;
+      background: rgba(2, 8, 30, 0.88);
+      border: 1px solid rgba(0,229,255,0.3);
+      border-radius: 12px;
+      padding: 14px 16px;
+      pointer-events: all;
+    }
+    #info-panel h3 { font-size: 0.85rem; margin: 0 0 8px; }
+    #info-panel p  { font-size: 0.75rem; color: rgba(255,255,255,0.75); line-height: 1.6; margin: 0 0 10px; }
+
+    .intensity-row { display: flex; align-items: center; gap: 8px; font-size: 0.7rem; color: rgba(255,255,255,0.5); }
+    .i-bar  { flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+    .i-fill { height: 100%; border-radius: 3px; transition: width 0.5s, background 0.5s; }
+    #intensity-pct { font-size: 0.7rem; color: #00e5ff; min-width: 32px; text-align: right; }
+
+    #compare-panel {
+      position: absolute;
+      top: 70px; left: 16px;
+      width: 200px;
+      background: rgba(2, 8, 30, 0.88);
+      border: 1px solid rgba(0,229,255,0.3);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: none;
+      pointer-events: all;
+    }
+    #compare-panel h3 { font-size: 0.78rem; color: #00e5ff; margin: 0 0 10px; letter-spacing: 1px; }
+    .compare-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.7rem; }
+    .compare-row .side { color: rgba(255,255,255,0.5); }
+    .s-tropis { color: #FFD700; font-weight: bold; }
+
+    #quiz-panel {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(420px, 90vw);
+      background: rgba(2, 8, 30, 0.95);
+      border: 1px solid rgba(0,229,255,0.4);
+      border-radius: 16px;
+      padding: 20px;
+      display: none;
+      pointer-events: all;
+    }
+    #quiz-panel h3 { font-size: 1rem; color: #00e5ff; margin: 0 0 6px; }
+    #quiz-score    { font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-bottom: 14px; }
+
+    #q-progress { width: 100%; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; margin-bottom: 16px; overflow: hidden; }
+    #q-progress-fill { height: 100%; background: #00e5ff; border-radius: 2px; transition: width 0.3s; }
+
+    #q-text { font-size: 0.88rem; color: #fff; line-height: 1.6; margin-bottom: 14px; min-height: 50px; }
+
+    .ans-btn {
+      display: block; width: 100%; text-align: left;
+      padding: 9px 14px; margin-bottom: 7px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; color: #ddd; font-size: 0.8rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .ans-btn:hover:not(:disabled) { background: rgba(0,229,255,0.1); border-color: #00e5ff; }
+    .ans-btn.correct { background: rgba(129,199,132,0.2); border-color: #81C784; color: #81C784; }
+    .ans-btn.wrong   { background: rgba(229,57,53,0.15);  border-color: #e53935; color: #ef9a9a; }
+
+    #q-feedback { font-size: 0.78rem; min-height: 36px; margin: 8px 0; padding: 8px 10px; border-radius: 8px; line-height: 1.5; }
+
+    #q-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    #q-counter { font-size: 0.7rem; color: rgba(255,255,255,0.35); }
+
+    .q-nav-btn {
+      background: rgba(0,229,255,0.15);
+      border: 1px solid #00e5ff; border-radius: 20px;
+      color: #00e5ff; font-size: 0.75rem;
+      padding: 7px 18px; cursor: pointer; transition: all 0.2s;
+    }
+    .q-nav-btn:hover    { background: rgba(0,229,255,0.3); }
+    .q-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    #q-result { text-align: center; display: none; padding: 10px 0; }
+    #q-result .big-score { font-size: 2.5rem; font-weight: bold; color: #FF6B35; }
+    #q-result p { font-size: 0.85rem; color: rgba(255,255,255,0.65); margin: 8px 0 16px; }
+
+    .close-btn { float: right; background: none; border: none; color: rgba(255,255,255,0.4); font-size: 1rem; cursor: pointer; }
+    .close-btn:hover { color: #fff; }
+  </style>
+</head>
+<body>
+
+<!-- ===== A-FRAME SCENE ===== -->
+<a-scene background="color: #000011" renderer="antialias: true" vr-mode-ui="enabled: true">
+
+  <!-- Bintang -->
+  <a-entity particle-system="preset: stars; particleCount: 600; size: 0.5; opacity: 0.9"></a-entity>
+  <a-sky color="#000011"></a-sky>
+
+  <!-- Cahaya -->
+  <a-light type="ambient" intensity="0.2"></a-light>
+  <a-light type="point" position="0 0 0" intensity="2.5" color="#FFF5C0" distance="30"></a-light>
+
+  <!-- Matahari -->
+  <a-sphere id="sun" position="0 0 0" radius="1"
+    color="#FFD700" emissive="#FF8C00" emissive-intensity="0.6"
+    segments-width="32" segments-height="32">
+  </a-sphere>
+  <a-sphere position="0 0 0" radius="1.2" color="#FFD700" opacity="0.07" shader="flat"></a-sphere>
+  <a-text value="MATAHARI" position="0 1.5 0" color="#FFD700" align="center" scale="0.5 0.5 0.5" shader="flat"></a-text>
+
+  <!-- Cincin Orbit -->
+  <a-torus position="0 0 0" radius="5" radius-tubular="0.012"
+    color="#ffffff" opacity="0.12" rotation="90 0 0"
+    shader="flat" segments-tubular="80">
+  </a-torus>
+
+  <!--
+    BUMI — posisi dikendalikan SEPENUHNYA oleh JavaScript (requestAnimationFrame).
+    TIDAK ada animation A-Frame pada orbit agar bisa di-pause/resume dengan benar.
+    Hanya rotasi bumi pada dirinya sendiri (spin) yang pakai animasi A-Frame.
+  -->
+  <a-entity id="earth-pivot" position="5 0 0">
+
+    <!-- Bodi Bumi -->
+    <a-sphere id="earth" position="0 0 0" radius="0.35"
+      src="https://cdn.jsdelivr.net/gh/mrdoob/three.js/examples/textures/planets/earth_atmos_2048.jpg"
+      rotation="0 0 23.5"
+      segments-width="32" segments-height="32"
+      animation__spin="property: rotation; from: 0 0 23.5; to: 360 0 23.5; dur: 5000; easing: linear; loop: true">
+    </a-sphere>
+
+    <!-- Sumbu Bumi -->
+    <a-cylinder position="0 0 0" radius="0.012" height="1.1"
+      color="#ffffff" opacity="0.6" rotation="0 0 23.5" shader="flat">
+    </a-cylinder>
+
+    <!-- Kutub utara -->
+    <a-sphere position="0 0.58 0" radius="0.035" color="#ffffff" shader="flat"></a-sphere>
+
+    <!-- Label BUMI -->
+    <a-text value="BUMI" position="0 0.75 0" color="#4FC3F7" align="center" scale="0.4 0.4 0.4" shader="flat"></a-text>
+
+    <!-- Label musim aktif -->
+    <a-text id="season-label" value="..." position="0 -0.85 0" color="#FFD700" align="center" scale="0.32 0.32 0.32" shader="flat"></a-text>
+
+  </a-entity>
+
+  <!-- Kamera -->
+  <a-camera position="0 3 10" look-controls wasd-controls>
+    <a-cursor color="#00e5ff" raycaster="objects: .clickable"></a-cursor>
+  </a-camera>
+
+</a-scene>
+
+<!-- ===== UI OVERLAY ===== -->
+<div id="ui-overlay">
+
+  <div id="header">
+    <button onclick="window.location.href='index.html'"
+style="position:absolute;right:20px;top:10px;
+background:#00e5ff;color:black;border:none;
+padding:5px 10px;border-radius:6px;cursor:pointer;">
+⬅ Menu
+</button>
+    <h1>🌍 VR GLOBAL SEASON EXPLORER</h1>
+    <p>Pendidikan Geografi B 2023 · Universitas Negeri Makassar · Kosmografi</p>
+  </div>
+
+  <div id="info-panel">
+    <h3 id="info-title">☀️ Simulasi Musim</h3>
+    <p id="info-desc">Tekan Pause lalu geser slider bulan untuk melihat posisi Bumi dan musim yang terjadi.</p>
+    <div class="intensity-row">
+      <span>Intensitas (Utara):</span>
+      <div class="i-bar"><div class="i-fill" id="i-fill" style="width:50%;background:#FF6B35;"></div></div>
+      <span id="intensity-pct">50%</span>
+    </div>
+  </div>
+
+  <div id="compare-panel">
+    <button class="close-btn" onclick="toggleCompare()">✕</button>
+    <h3>PERBANDINGAN BELAHAN</h3>
+    <div class="compare-row"><span class="side">Belahan Utara</span><span id="cmp-north" style="font-weight:bold;">—</span></div>
+    <div class="compare-row"><span class="side">Belahan Selatan</span><span id="cmp-south" style="font-weight:bold;">—</span></div>
+    <div class="compare-row"><span class="side">Indonesia 🇮🇩</span><span class="s-tropis">Tropis (Monsun)</span></div>
+    <div style="margin-top:10px;font-size:0.68rem;color:rgba(255,255,255,0.4);line-height:1.5;">
+      Indonesia tidak mengalami 4 musim. Musimnya dipengaruhi angin monsun.
+    </div>
+  </div>
+
+  <div id="quiz-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <h3>🎯 Quiz Musim</h3>
+      <button class="close-btn" onclick="toggleQuiz()">✕</button>
+    </div>
+    <div id="quiz-score">Skor: 0 / 5</div>
+    <div id="q-progress"><div id="q-progress-fill" style="width:0%"></div></div>
+    <div id="q-body">
+      <div id="q-text">Memuat soal...</div>
+      <div id="q-answers"></div>
+      <div id="q-feedback"></div>
+      <div id="q-nav">
+        <span id="q-counter">Soal 1 dari 5</span>
+        <button class="q-nav-btn" id="q-next" onclick="nextQ()" disabled>Selanjutnya →</button>
+      </div>
+    </div>
+    <div id="q-result">
+      <div class="big-score" id="q-final-score"></div>
+      <p id="q-result-msg"></p>
+      <button class="q-nav-btn" onclick="restartQuiz()">🔄 Ulangi Quiz</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl-btn active" id="orbit-btn" onclick="toggleOrbit()">⏸ Pause Orbit</button>
+    <div class="slider-wrap">
+      <label>Geser Bulan:</label>
+      <input type="range" id="month-slider" min="0" max="11" step="1" value="0" oninput="onSlider(this.value)">
+      <span id="month-label">Januari</span>
+    </div>
+    <button class="ctrl-btn" onclick="toggleCompare()">🌐 Perbandingan</button>
+    <button class="ctrl-btn" onclick="toggleQuiz()">📝 Quiz</button>
+  </div>
+
+</div>
+
+<script>
+// ===== DATA =====
+const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni',
+                 'Juli','Agustus','September','Oktober','November','Desember'];
+
+const SEASON_DATA = [
+  { title:'❄️ Winter — Belahan Utara',    desc:'Belahan Utara menjauhi Matahari. Hari pendek, suhu sangat rendah, salju di Eropa & Amerika. Belahan Selatan mengalami Summer.', intensity:20,  color:'#4FC3F7', north:'❄️ Winter', south:'☀️ Summer' },
+  { title:'❄️ Winter — Belahan Utara',    desc:'Masih musim dingin di Belahan Utara. Malam lebih panjang dari siang. Belahan Selatan masih Summer.', intensity:25, color:'#4FC3F7', north:'❄️ Winter', south:'☀️ Summer' },
+  { title:'🌸 Ekuinoks Maret',             desc:'Siang dan malam hampir sama panjang. Musim Semi dimulai di Belahan Utara. Belahan Selatan memasuki Autumn.', intensity:50, color:'#81C784', north:'🌸 Spring', south:'🍂 Autumn' },
+  { title:'🌸 Spring — Belahan Utara',     desc:'Musim Semi di Belahan Utara. Suhu naik, tanaman tumbuh, hari semakin panjang. Belahan Selatan Autumn.', intensity:60, color:'#81C784', north:'🌸 Spring', south:'🍂 Autumn' },
+  { title:'🌸 Spring — Belahan Utara',     desc:'Akhir musim semi menuju panas. Suhu hangat di Eropa dan Amerika Utara. Belahan Selatan akhir Autumn.', intensity:70, color:'#81C784', north:'🌸 Spring', south:'🍂 Autumn' },
+  { title:'☀️ Summer — Solstis Juni',      desc:'Belahan Utara condong MAKSIMUM ke Matahari. Hari terpanjang. Eropa & Amerika sangat panas. Belahan Selatan Winter.', intensity:100, color:'#FF6B35', north:'☀️ Summer', south:'❄️ Winter' },
+  { title:'☀️ Summer — Belahan Utara',     desc:'Puncak musim panas di Belahan Utara. Suhu tertinggi, siang sangat panjang. Australia mengalami musim dingin.', intensity:95, color:'#FF6B35', north:'☀️ Summer', south:'❄️ Winter' },
+  { title:'☀️ Summer — Belahan Utara',     desc:'Masih musim panas di Belahan Utara. Belahan Selatan mulai bergerak menuju Spring.', intensity:88, color:'#FF6B35', north:'☀️ Summer', south:'❄️ Winter' },
+  { title:'🍂 Ekuinoks September',         desc:'Siang dan malam sama panjang lagi. Musim Gugur dimulai di Belahan Utara. Belahan Selatan memasuki Spring.', intensity:50, color:'#FFB74D', north:'🍂 Autumn', south:'🌸 Spring' },
+  { title:'🍂 Autumn — Belahan Utara',     desc:'Daun gugur di Eropa & Amerika Utara. Suhu menurun, hari semakin pendek. Belahan Selatan Spring menuju Summer.', intensity:35, color:'#FFB74D', north:'🍂 Autumn', south:'🌸 Spring' },
+  { title:'🍂 Autumn — Belahan Utara',     desc:'Akhir musim gugur, menuju dingin. Suhu mendekati titik beku. Belahan Selatan memasuki Summer.', intensity:28, color:'#FFB74D', north:'🍂 Autumn', south:'🌸 Spring' },
+  { title:'❄️ Winter — Solstis Desember',  desc:'Belahan Utara menjauhi Matahari MAKSIMUM. Malam terpanjang. Eropa sangat dingin. Belahan Selatan puncak Summer.', intensity:15, color:'#4FC3F7', north:'❄️ Winter', south:'☀️ Summer' },
+];
+
+// Sudut orbit per bulan (derajat)
+const ORBIT_ANGLES_DEG = [270, 300, 330, 0, 30, 60, 90, 120, 150, 180, 210, 240];
+const ORBIT_RADIUS = 5;
+
+// ===== STATE ORBIT =====
+let orbitRunning = true;
+let currentAngleDeg = 270;         // mulai dari posisi Januari
+const SPEED = 0.018;               // derajat per milidetik (~20 detik per putaran penuh)
+let lastTimestamp = null;
+let rafId = null;
+let currentMonth = 0;
+
+// ===== GERAK BUMI =====
+function setEarthPosition(deg) {
+  const rad = deg * Math.PI / 180;
+  const x = Math.cos(rad) * ORBIT_RADIUS;
+  const z = Math.sin(rad) * ORBIT_RADIUS;
+  const pivot = document.querySelector('#earth-pivot');
+  if (pivot) pivot.setAttribute('position', x.toFixed(3) + ' 0 ' + z.toFixed(3));
+}
+
+// Cari bulan terdekat dari sudut orbit saat ini
+function angleToMonth(deg) {
+  let best = 0, bestDiff = 999;
+  for (let i = 0; i < ORBIT_ANGLES_DEG.length; i++) {
+    let diff = Math.abs(ORBIT_ANGLES_DEG[i] - deg);
+    if (diff > 180) diff = 360 - diff;
+    if (diff < bestDiff) { bestDiff = diff; best = i; }
+  }
+  return best;
+}
+
+// ===== LOOP ANIMASI — dikendalikan requestAnimationFrame =====
+function animationLoop(timestamp) {
+  if (!orbitRunning) return;                    // sudah di-pause, berhenti
+
+  if (lastTimestamp !== null) {
+    const delta = timestamp - lastTimestamp;
+    currentAngleDeg = (currentAngleDeg + SPEED * delta) % 360;
+    setEarthPosition(currentAngleDeg);
+
+    // Update UI info bulan saat orbit berjalan
+    const m = angleToMonth(currentAngleDeg);
+    if (m !== currentMonth) {
+      currentMonth = m;
+      updateUI(currentMonth);
+    }
+  }
+
+  lastTimestamp = timestamp;
+  rafId = requestAnimationFrame(animationLoop);  // lanjut frame berikutnya
+}
+
+// ===== TOMBOL PAUSE / RESUME =====
+function toggleOrbit() {
+  orbitRunning = !orbitRunning;
+  const btn = document.getElementById('orbit-btn');
+
+  if (orbitRunning) {
+    // RESUME — mulai loop lagi
+    btn.textContent = '⏸ Pause Orbit';
+    btn.classList.add('active');
+    lastTimestamp = null;                        // reset agar tidak lompat
+    rafId = requestAnimationFrame(animationLoop);
+  } else {
+    // PAUSE — batalkan frame berikutnya
+    btn.textContent = '▶ Resume Orbit';
+    btn.classList.remove('active');
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    lastTimestamp = null;
+  }
+}
+
+// ===== SLIDER BULAN =====
+function onSlider(val) {
+  currentMonth = parseInt(val);
+  currentAngleDeg = ORBIT_ANGLES_DEG[currentMonth];
+
+  // Otomatis pause saat slider digeser
+  if (orbitRunning) {
+    orbitRunning = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    lastTimestamp = null;
+    document.getElementById('orbit-btn').textContent = '▶ Resume Orbit';
+    document.getElementById('orbit-btn').classList.remove('active');
+  }
+
+  setEarthPosition(currentAngleDeg);
+  updateUI(currentMonth);
+}
+
+// ===== UPDATE UI HTML =====
+function updateUI(month) {
+  const d = SEASON_DATA[month];
+
+  document.getElementById('month-slider').value = month;
+  document.getElementById('month-label').textContent = MONTHS[month];
+
+  document.getElementById('info-title').textContent = d.title;
+  document.getElementById('info-title').style.color = d.color;
+  document.getElementById('info-desc').textContent = d.desc;
+  document.getElementById('i-fill').style.width = d.intensity + '%';
+  document.getElementById('i-fill').style.background = d.color;
+  document.getElementById('intensity-pct').textContent = d.intensity + '%';
+
+  // Label di dalam VR
+  const lbl = document.querySelector('#season-label');
+  if (lbl) {
+    lbl.setAttribute('value', MONTHS[month] + ' — ' + d.north);
+    lbl.setAttribute('color', d.color);
+  }
+
+  document.getElementById('cmp-north').textContent = d.north;
+  document.getElementById('cmp-south').textContent = d.south;
+}
+
+// ===== TOGGLE PANEL =====
+function toggleCompare() {
+  const p = document.getElementById('compare-panel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+}
+
+function toggleQuiz() {
+  const p = document.getElementById('quiz-panel');
+  const opening = p.style.display !== 'block';
+  p.style.display = opening ? 'block' : 'none';
+  if (opening) initQuiz();
+}
+
+// ===== QUIZ =====
+const QUESTIONS = [
+  { q:'Faktor utama apa yang menyebabkan terjadinya musim di Bumi?',
+    opts:['Jarak Bumi ke Matahari','Kemiringan sumbu Bumi (23,5°) dan revolusinya','Rotasi harian Bumi','Gravitasi Bulan'],
+    ans:1, exp:'✅ Musim terjadi karena kemiringan sumbu Bumi 23,5° dan revolusinya, bukan karena jarak ke Matahari.' },
+  { q:'Ketika Belahan Utara mengalami Summer (Juni–Agustus), apa yang terjadi di Belahan Selatan?',
+    opts:['Summer juga','Spring','Winter','Autumn'],
+    ans:2, exp:'✅ Saat Belahan Utara Summer, Belahan Selatan menjauhi Matahari sehingga mengalami Winter.' },
+  { q:'Berapa besar kemiringan sumbu Bumi terhadap bidang orbitnya?',
+    opts:['15°','45°','90°','23,5°'],
+    ans:3, exp:'✅ Sumbu Bumi miring 23,5° terhadap bidang ekliptika. Inilah penyebab musim.' },
+  { q:'Mengapa Indonesia tidak mengalami 4 musim?',
+    opts:['Terlalu jauh dari Matahari','Terletak di garis khatulistiwa (tropis)','Banyak gunung berapi','Dikelilingi lautan'],
+    ans:1, exp:'✅ Indonesia di khatulistiwa mendapat sinar Matahari relatif tegak lurus sepanjang tahun. Musimnya dipengaruhi angin monsun.' },
+  { q:'Apa yang terjadi saat Ekuinoks (Maret & September)?',
+    opts:['Bumi paling dekat ke Matahari','Siang dan malam hampir sama panjang','Bumi berotasi paling cepat','Terjadi gerhana Matahari'],
+    ans:1, exp:'✅ Ekuinoks terjadi saat sumbu Bumi tidak condong ke atau dari Matahari, sehingga siang ≈ malam di seluruh Bumi.' },
+];
+
+let qIdx = 0, qScore = 0, qAnswered = false;
+
+function initQuiz() {
+  qIdx = 0; qScore = 0; qAnswered = false;
+  document.getElementById('q-result').style.display = 'none';
+  document.getElementById('q-body').style.display = 'block';
+  showQuestion();
+}
+
+function restartQuiz() { initQuiz(); }
+
+function showQuestion() {
+  const q = QUESTIONS[qIdx];
+  qAnswered = false;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('q-counter').textContent = 'Soal ' + (qIdx+1) + ' dari ' + QUESTIONS.length;
+  document.getElementById('quiz-score').textContent = 'Skor: ' + qScore + ' / ' + QUESTIONS.length;
+  document.getElementById('q-progress-fill').style.width = ((qIdx/QUESTIONS.length)*100) + '%';
+  document.getElementById('q-feedback').textContent = '';
+  document.getElementById('q-feedback').style.background = 'transparent';
+  document.getElementById('q-next').disabled = true;
+  document.getElementById('q-next').textContent = 'Selanjutnya →';
+
+  const wrap = document.getElementById('q-answers');
+  wrap.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'ans-btn';
+    btn.textContent = opt;
+    btn.onclick = () => selectAnswer(i);
+    wrap.appendChild(btn);
+  });
+}
+
+function selectAnswer(idx) {
+  if (qAnswered) return;
+  qAnswered = true;
+  const q = QUESTIONS[qIdx];
+  document.querySelectorAll('.ans-btn').forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.ans) b.classList.add('correct');
+    else if (i === idx) b.classList.add('wrong');
+  });
+  const fb = document.getElementById('q-feedback');
+  if (idx === q.ans) {
+    qScore++;
+    fb.textContent = q.exp;
+    fb.style.cssText = 'background:rgba(129,199,132,0.12);color:#81C784;border:1px solid rgba(129,199,132,0.3);padding:8px 10px;border-radius:8px;';
+  } else {
+    fb.textContent = '❌ ' + q.exp.replace('✅ ', '');
+    fb.style.cssText = 'background:rgba(229,57,53,0.1);color:#ef9a9a;border:1px solid rgba(229,57,53,0.3);padding:8px 10px;border-radius:8px;';
+  }
+  document.getElementById('quiz-score').textContent = 'Skor: ' + qScore + ' / ' + QUESTIONS.length;
+  document.getElementById('q-next').disabled = false;
+  if (qIdx === QUESTIONS.length - 1) document.getElementById('q-next').textContent = 'Lihat Hasil 🎉';
+}
+
+function nextQ() {
+  qIdx++;
+  if (qIdx >= QUESTIONS.length) showResult();
+  else showQuestion();
+}
+
+function showResult() {
+  document.getElementById('q-body').style.display = 'none';
+  document.getElementById('q-result').style.display = 'block';
+  document.getElementById('q-progress-fill').style.width = '100%';
+  document.getElementById('q-final-score').textContent = qScore + ' / ' + QUESTIONS.length;
+  const pct = (qScore / QUESTIONS.length) * 100;
+  document.getElementById('q-result-msg').textContent =
+    pct === 100 ? '🎉 Sempurna! Kamu benar-benar menguasai materi Kosmografi!' :
+    pct >= 80   ? '👏 Luar biasa! Pemahamanmu sangat baik.' :
+    pct >= 60   ? '👍 Bagus! Ada beberapa konsep yang perlu dipelajari ulang.' :
+                  '📚 Jangan menyerah! Baca ulang materinya dan coba lagi.';
+}
+
+// ===== MULAI setelah A-Frame siap =====
+document.querySelector('a-scene').addEventListener('loaded', () => {
+  setEarthPosition(currentAngleDeg);
+  updateUI(0);
+  rafId = requestAnimationFrame(animationLoop);
+});
+
+// AUTO OPEN PANEL DARI MENU
+window.addEventListener("load", () => {
+  const hash = window.location.hash;
+
+  if (hash === "#compare") {
+    toggleCompare();
+  }
+
+  if (hash === "#quiz") {
+    toggleQuiz();
+  }
+});
+</script>
+</body>
+</html>
